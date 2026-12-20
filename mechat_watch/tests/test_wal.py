@@ -1,7 +1,7 @@
 import struct
 import unittest
 
-from wxchat_watch.wal import _checksum, merge_wal_snapshot
+from mechat_watch.wal import _checksum, merge_wal_snapshot
 
 
 def build_wal(page_size: int, records: list[tuple[int, bytes, int]]) -> bytes:

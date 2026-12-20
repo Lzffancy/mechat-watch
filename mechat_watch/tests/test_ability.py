@@ -1,6 +1,6 @@
 import unittest
 
-from wxchat_watch.ability import (
+from mechat_watch.ability import (
     ANCHORS, AXES, MIN_FULL, RUBRIC_VERSION, WEIGHTS, interp, score_athlete,
 )
 

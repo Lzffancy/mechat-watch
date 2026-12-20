@@ -1,4 +1,4 @@
-# wxchat-watch
+# mechat-watch
 
 微信 4.x 本地聊天记录 **增量归档 + 跑步打卡解析 + 运动员能力评估** 工具。独立项目，不依赖其它私有仓库。
 
@@ -19,14 +19,14 @@
 ## 目录结构
 
 ```
-wxchat-watch/
+mechat-watch/
 ├── README.md
 ├── pyproject.toml / requirements.txt
 ├── config.example.toml        # 配置模板（复制为 watch_config.toml 使用）
 ├── docs/
 │   └── ABILITY.md             # 能力评分模型（7 维锚点、公式、样本门槛、局限）
-├── wxchat_watch/              # 主包
-│   ├── __main__.py / cli.py   # python -m wxchat_watch 入口：key/sync/report/run/schedule
+├── mechat_watch/              # 主包
+│   ├── __main__.py / cli.py   # python -m mechat_watch 入口：key/sync/report/run/schedule
 │   ├── config.py              # TOML 配置解析 + TargetConfig/WatchConfig
 │   ├── keystore.py            # 密钥校验（page-1 HMAC）、Windows DPAPI 缓存、环境变量覆盖
 │   ├── sqlcipher.py           # SQLCipher 4 页级解密（AES-256-CBC / PBKDF2-SHA512 / HMAC-SHA512）
@@ -74,30 +74,30 @@ report_running.py：compute_report() 按人统计 → 人群统计、标签、�
 
 ## 安装与快速开始
 
-要求 Python 3.11+，Windows（密钥缓存用 DPAPI；其它平台可用环境变量 `WXCHAT_DB_KEY`）。
+要求 Python 3.11+，Windows（密钥缓存用 DPAPI；其它平台可用环境变量 `MECHAT_DB_KEY`）。
 
 ```bash
 pip install -r requirements.txt          # pycryptodome, zstandard
 cp config.example.toml watch_config.toml # 改 data_root / account / targets
 
 # 1) 密钥：先用外部工具（chatlog-keeper / WeChatDataAnalysis / wx_key 等）取到 32 字节 passphrase
-python -m wxchat_watch key set --config watch_config.toml --hex <64位hex>
-python -m wxchat_watch key status --config watch_config.toml
+python -m mechat_watch key set --config watch_config.toml --hex <64位hex>
+python -m mechat_watch key status --config watch_config.toml
 
 # 2) 首次同步（initial 全量 upsert）；日常增量
-python -m wxchat_watch sync --config watch_config.toml
-python -m wxchat_watch sync --config watch_config.toml --full   # 可选：忽略游标全量重扫
+python -m mechat_watch sync --config watch_config.toml
+python -m mechat_watch sync --config watch_config.toml --full   # 可选：忽略游标全量重扫
 
 # 3) 生成报告 + 每人档案（HTML 同目录写出 athletes.csv 与 athletes/）
-python -m wxchat_watch report --config watch_config.toml -o reports/跑步分析报告.html
+python -m mechat_watch report --config watch_config.toml -o reports/跑步分析报告.html
 #    加 --markdown 额外为每人输出一份 Markdown 档案卡
 
 # 4) 每日自动同步（二选一）
-python -m wxchat_watch schedule --config watch_config.toml --time 08:30   # 打印 schtasks 命令
-python -m wxchat_watch run --config watch_config.toml --interval 3600     # 常驻循环
+python -m mechat_watch schedule --config watch_config.toml --time 08:30   # 打印 schtasks 命令
+python -m mechat_watch run --config watch_config.toml --interval 3600     # 常驻循环
 
 # 5) 单测 & 合成数据演示（不接触真实数据）
-python -m unittest discover -s wxchat_watch/tests -t .
+python -m unittest discover -s mechat_watch/tests -t .
 python examples/demo_running/build_demo.py
 ```
 
@@ -123,7 +123,7 @@ name = "群名关键词"       # 关键词匹配群名/备注；也可用 wxid =
 # filter_sender = "某人" # 可选：只保留该发送者的消息（wxid 或昵称关键词）
 ```
 
-相对路径按配置文件所在目录解析。`WXCHAT_DB_KEY` 环境变量优先于 DPAPI 缓存。
+相对路径按配置文件所在目录解析。`MECHAT_DB_KEY` 环境变量优先于 DPAPI 缓存。
 
 ## 数据说明
 
@@ -164,7 +164,7 @@ Windows DPAPI 加密的 32 字节数据库密钥（当前用户可解）。**丢
 
 ```powershell
 # schedule 生成的 .cmd 会 cd 到仓库根目录并写日志到 watch_data/logs/sync.log
-schtasks /Create /TN "wxchat_watch_daily" /SC DAILY /ST 08:30 /TR "\"<repo>\watch_data\sync_daily.cmd\"" /F
+schtasks /Create /TN "mechat_watch_daily" /SC DAILY /ST 08:30 /TR "\"<repo>\watch_data\sync_daily.cmd\"" /F
 ```
 
 定时任务不要求微信处于登录态（缓存密钥可解库），但新消息需要微信运行并落盘后才会被下一次同步拿到。
@@ -183,7 +183,7 @@ schtasks /Create /TN "wxchat_watch_daily" /SC DAILY /ST 08:30 /TR "\"<repo>\watc
 - 微信大版本升级后 SQLCipher 参数或表结构可能变化，需重跑取 key 与适配。
 - 打卡解析基于文本模板（多日汇总、编号/非编号写法）；语音、图片里的配速/心率/步频/触地时间等进阶指标尚未并入报告与能力分。
 - 能力评分来自自报打卡数据，受填写准确度、天气、缺席未打卡等影响；不包含性别/年龄/最大心率等个体校正。
-- 平台：DPAPI 仅 Windows；其他系统请设置环境变量 `WXCHAT_DB_KEY`。
+- 平台：DPAPI 仅 Windows；其他系统请设置环境变量 `MECHAT_DB_KEY`。
 
 ## 参考与致谢
 

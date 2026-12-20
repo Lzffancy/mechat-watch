@@ -708,7 +708,7 @@ def render_html(d: dict) -> str:
   <div class="kicker">Runner profile analysis · {esc(ov["range"][0][:4])}</div>
   <h1>{esc(d["title"])}</h1>
   <p class="lede">{esc(ins["scale"])}</p>
-  <div class="meta">数据来源：微信群聊本地库增量归档 wxchat_watch · 统计口径：文本模板打卡解析 · 生成时间 {esc(d["generated_at"])}</div>
+  <div class="meta">数据来源：微信群聊本地库增量归档 mechat_watch · 统计口径：文本模板打卡解析 · 生成时间 {esc(d["generated_at"])}</div>
 </header>
 
 <div class="stats">{card_html}</div>
@@ -769,7 +769,7 @@ def render_html(d: dict) -> str:
   </div>
 </section>
 
-<footer>由 wxchat_watch 生成 · 仅本地处理，未上传 · {esc(d["generated_at"])}</footer>
+<footer>由 mechat_watch 生成 · 仅本地处理，未上传 · {esc(d["generated_at"])}</footer>
 </div><script>{SORT_JS}</script></body></html>"""
 
 

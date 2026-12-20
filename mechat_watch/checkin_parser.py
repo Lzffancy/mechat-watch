@@ -1,6 +1,6 @@
 """群打卡文本解析：把“模板型”打卡消息拆成结构化跑步条目。
 
-输入：messages 列表（wxchat_watch.store 的字段：type/content/sender/sender_wxid/time/server_id/msg_key）
+输入：messages 列表（mechat_watch.store 的字段：type/content/sender/sender_wxid/time/server_id/msg_key）
 输出：entries 列表，每条 = 一次跑步（一人一天一次），字段见 parse_entry。
 """
 

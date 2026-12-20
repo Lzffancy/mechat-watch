@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .ability import AXES, MIN_FULL, MIN_PARTIAL, RUBRIC_VERSION
 
-SCHEMA = "wxchat_watch.athlete_profile/v1"
+SCHEMA = "mechat_watch.athlete_profile/v1"
 
 
 def safe_filename(name: str) -> str:

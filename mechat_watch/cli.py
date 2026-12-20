@@ -1,4 +1,4 @@
-"""命令行入口：python -m wxchat_watch <command>
+"""命令行入口：python -m mechat_watch <command>
 
 命令：
   key set|status       密钥校验与 DPAPI 缓存
@@ -33,7 +33,7 @@ def cmd_key(args) -> int:
     account_dir = find_account_dir(cfg.data_root, cfg.account)
     db = probe_db(account_dir)
     if args.key_cmd == "set":
-        text = args.hex or os.environ.get("WXCHAT_DB_KEY")
+        text = args.hex or os.environ.get("MECHAT_DB_KEY")
         if not text:
             print("从标准输入粘贴 64 位 hex 密钥（Ctrl+Z 回车结束）：", file=sys.stderr)
             text = sys.stdin.read()
@@ -51,7 +51,7 @@ def cmd_key(args) -> int:
         print(f"读取密钥失败: {exc}", file=sys.stderr)
         return 1
     ok = verify_key(key, db)
-    _print({"key_file": str(cfg.key_file), "source": "env" if os.environ.get("WXCHAT_DB_KEY") else "dpapi",
+    _print({"key_file": str(cfg.key_file), "source": "env" if os.environ.get("MECHAT_DB_KEY") else "dpapi",
             "verify_ok": ok, "probe_db": Path(db).name})
     return 0 if ok else 2
 
@@ -99,15 +99,15 @@ def cmd_schedule(args) -> int:
     logs.mkdir(exist_ok=True)
     cmd_path = cfg.state_db.parent / "sync_daily.cmd"
     py = sys.executable
-    pkg_root = Path(__file__).resolve().parent.parent  # 含 wxchat_watch 的目录（mechat/）
+    pkg_root = Path(__file__).resolve().parent.parent  # 含 mechat_watch 的目录（mechat/）
     cmd_path.write_text(
         "@echo off\r\n"
         f'chcp 65001 >nul\r\n'
         f'cd /d "{pkg_root}"\r\n'
-        f'"{py}" -m wxchat_watch sync --config "{cfg.config_path}" >> "{logs / "sync.log"}" 2>&1\r\n',
+        f'"{py}" -m mechat_watch sync --config "{cfg.config_path}" >> "{logs / "sync.log"}" 2>&1\r\n',
         encoding="utf-8", errors="ignore",
     )
-    task = "wxchat_watch_daily"
+    task = "mechat_watch_daily"
     create = (f'schtasks /Create /TN "{task}" /SC DAILY /ST {args.time} '
               f'/TR "\\"{cmd_path}\\"" /F')
     _print({
@@ -120,14 +120,14 @@ def cmd_schedule(args) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="python -m wxchat_watch", description="微信群打卡增量抓取与跑步分析")
-    ap.add_argument("--version", action="version", version=f"wxchat_watch {__version__}")
-    ap.add_argument("--config", default=None, help="配置文件路径（默认 env WXCHAT_WATCH_CONFIG 或 ./watch_config.toml）")
+    ap = argparse.ArgumentParser(prog="python -m mechat_watch", description="微信群打卡增量抓取与跑步分析")
+    ap.add_argument("--version", action="version", version=f"mechat_watch {__version__}")
+    ap.add_argument("--config", default=None, help="配置文件路径（默认 env MECHAT_WATCH_CONFIG 或 ./watch_config.toml）")
     sub = ap.add_subparsers(dest="command", required=True)
 
     k = sub.add_parser("key", help="密钥缓存")
     k.add_argument("key_cmd", choices=["set", "status"])
-    k.add_argument("--hex", help="64 位 hex 密钥（不传则读环境变量 WXCHAT_DB_KEY 或 stdin）")
+    k.add_argument("--hex", help="64 位 hex 密钥（不传则读环境变量 MECHAT_DB_KEY 或 stdin）")
     k.set_defaults(func=cmd_key)
 
     s = sub.add_parser("sync", help="同步一次（默认增量）")

@@ -1,9 +1,9 @@
 """密钥缓存：Windows DPAPI 加密落盘（只允许当前用户解密），环境变量可覆盖。
 
 用法：
-    python -m wxchat_watch key set --hex <64位hex>      # 校验通过后加密保存
-    python -m wxchat_watch key status                    # 检查是否存在 + 校验
-环境变量 WXCHAT_DB_KEY 优先于缓存文件（适合临时/CI 场景，不落盘）。
+    python -m mechat_watch key set --hex <64位hex>      # 校验通过后加密保存
+    python -m mechat_watch key status                    # 检查是否存在 + 校验
+环境变量 MECHAT_DB_KEY 优先于缓存文件（适合临时/CI 场景，不落盘）。
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .sqlcipher import check_page1
 
-ENV_KEY = "WXCHAT_DB_KEY"
+ENV_KEY = "MECHAT_DB_KEY"
 CRYPTPROTECT_UI_FORBIDDEN = 0x01
 
 
@@ -27,7 +27,7 @@ class _DataBlob(ctypes.Structure):
 
 def _dpapi(protect: bool, data: bytes) -> bytes:
     if os.name != "nt":
-        raise RuntimeError("DPAPI 仅支持 Windows；其他平台请用环境变量 WXCHAT_DB_KEY")
+        raise RuntimeError("DPAPI 仅支持 Windows；其他平台请用环境变量 MECHAT_DB_KEY")
     crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     buf = ctypes.create_string_buffer(data, len(data))
@@ -115,5 +115,5 @@ def probe_db(account_dir: str | os.PathLike) -> str:
 
 def main(argv: list[str] | None = None) -> int:  # pragma: no cover - 便捷入口
     argv = sys.argv[1:] if argv is None else argv
-    print("请使用: python -m wxchat_watch key <set|status> ...")
+    print("请使用: python -m mechat_watch key <set|status> ...")
     return 2

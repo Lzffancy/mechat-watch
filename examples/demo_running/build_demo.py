@@ -15,8 +15,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from wxchat_watch import store  # noqa: E402
-from wxchat_watch.report_running import build_report  # noqa: E402
+from mechat_watch import store  # noqa: E402
+from mechat_watch.report_running import build_report  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 TZ = dt.timezone(dt.timedelta(hours=8))

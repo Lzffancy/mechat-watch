@@ -1,6 +1,6 @@
 import unittest
 
-from wxchat_watch.checkin_parser import parse_messages
+from mechat_watch.checkin_parser import parse_messages
 
 
 def msg(content: str, *, time="2026-01-11 21:00:00", sender="测试员", wxid="wxid_test", mid=1):

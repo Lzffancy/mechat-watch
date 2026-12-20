@@ -1,4 +1,4 @@
-# wxchat_watch 配置示例。复制为仓库根目录的 watch_config.toml（已 gitignore），把路径改成自己的。
+# mechat_watch 配置示例。复制为仓库根目录的 watch_config.toml（已 gitignore），把路径改成自己的。
 # 相对路径一律相对于本配置文件所在目录解析。
 
 data_root = "C:/Users/<you>/xwechat_files"   # xwechat_files 根目录

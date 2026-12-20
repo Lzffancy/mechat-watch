@@ -45,7 +45,7 @@ def _abs(base: Path, value: str) -> Path:
 
 
 def load_config(path: str | os.PathLike | None = None) -> WatchConfig:
-    cfg_path = Path(path or os.environ.get("WXCHAT_WATCH_CONFIG") or "watch_config.toml").resolve()
+    cfg_path = Path(path or os.environ.get("MECHAT_WATCH_CONFIG") or "watch_config.toml").resolve()
     if not cfg_path.is_file():
         raise FileNotFoundError(f"找不到配置文件: {cfg_path}")
     raw = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
