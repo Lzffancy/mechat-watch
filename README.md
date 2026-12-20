@@ -3,11 +3,12 @@
 微信 4.x 本地聊天记录 **增量归档 + 跑步打卡解析 + 运动员能力评估** 工具。独立项目，不依赖其它私有仓库。
 
 > **仅限本人账号、本机数据、离线处理。** 本工具只读取你自己电脑上已登录的微信数据库副本，
-> 不联网同步、不绕过登录、不调用微信服务端接口。取密钥步骤不在本仓库内（见下文），
+> 不联网同步、不绕过登录、不调用微信服务端接口。密钥获取已内置（`key grab`，见下文），
 > 归档产物包含完整隐私，**不要提交到 git、不要上传网盘**。
 
 ## 功能
 
+- **获取密钥（已内置）**：`key grab` 提供两种方式——`scan` 只读指针扫描（4.1.x，纯 Python 无第三方依赖）；`hook` 启动期短时 hook（4.1.10.31+ / 4.2.x，需要可选第三方模块 `wx_key`）：自动重启微信→挂 hook→点「进入微信」→捕获 32 字节密钥→page-1 HMAC 校验→DPAPI 缓存→立即卸载 hook。
 - **增量抓取**：按配置抓取指定群 / 好友（可只看群内某人）的聊天消息，冷拷 `db + wal` →
   合并 WAL → 页级解密 → 写入本地 SQLite；幂等 upsert，支持 `--full` 全量重扫。
 - **每日维护**：`schedule` 生成 `.cmd` + `schtasks` 命令，或 `run --interval` 常驻循环。
@@ -29,6 +30,7 @@ mechat-watch/
 │   ├── __main__.py / cli.py   # python -m mechat_watch 入口：key/sync/report/run/schedule
 │   ├── config.py              # TOML 配置解析 + TargetConfig/WatchConfig
 │   ├── keystore.py            # 密钥校验（page-1 HMAC）、Windows DPAPI 缓存、环境变量覆盖
+│   ├── keygrab.py             # 自动取密钥：scan 只读指针扫描(4.1.x) / hook 启动期短时 hook(4.2.x，用 wx_key)
 │   ├── sqlcipher.py           # SQLCipher 4 页级解密（AES-256-CBC / PBKDF2-SHA512 / HMAC-SHA512）
 │   ├── wxtypes.py             # 微信消息类型映射、zstd 解压、bytes→str 工具
 │   ├── wal.py                 # SQLite WAL 合并（salt/checksum/页 HMAC 校验，按提交截断/扩展）
@@ -40,7 +42,7 @@ mechat-watch/
 │   ├── ability.py             # 能力评分 rubric v1.0：7 维锚点表 + 综合分
 │   ├── athlete_profile.py     # 档案导出：athletes.csv + athletes/<姓名>.json（+ 可选 .md）
 │   ├── report_running.py      # 统计、SVG 图表/雷达图、单文件 HTML 报告
-│   └── tests/                 # 单测：WAL 合并、打卡解析、能力评分（19 个用例）
+│   └── tests/                 # 单测：WAL 合并、打卡解析、能力评分、取密钥辅助（21 个用例）
 ├── examples/
 │   └── demo_running/          # 合成数据演示
 │       ├── build_demo.py      # 生成 90 条合成消息 → demo_state.db → demo_report.html
@@ -80,8 +82,10 @@ report_running.py：compute_report() 按人统计 → 人群统计、标签、�
 pip install -r requirements.txt          # pycryptodome, zstandard
 cp config.example.toml watch_config.toml # 改 data_root / account / targets
 
-# 1) 密钥：先用外部工具（chatlog-keeper / WeChatDataAnalysis / wx_key 等）取到 32 字节 passphrase
-python -m mechat_watch key set --config watch_config.toml --hex <64位hex>
+# 1) 密钥：自动获取（校验通过后 DPAPI 缓存；auto = 先只读扫描再 hook）
+python -m mechat_watch key grab --config watch_config.toml
+#    也可手动写入 / 只检查状态
+python -m mechat_watch key set  --config watch_config.toml --hex <64位hex>
 python -m mechat_watch key status --config watch_config.toml
 
 # 2) 首次同步（initial 全量 upsert）；日常增量
@@ -102,6 +106,27 @@ python examples/demo_running/build_demo.py
 ```
 
 `report` 也可只传 `--config`，默认写 `reports/跑步分析报告.html`。
+
+## 密钥获取（key grab）
+
+```bash
+python -m mechat_watch key grab --config watch_config.toml                  # auto：先 scan，失败再 hook
+python -m mechat_watch key grab --config watch_config.toml --method scan    # 仅只读扫描
+python -m mechat_watch key grab --config watch_config.toml --method hook    # 仅启动期 hook
+```
+
+| 方式 | 原理 | 适用版本 | 依赖 | 对微信的影响 |
+|---|---|---|---|---|
+| `scan`（只读） | 从 `Weixin.dll` 机器码提取 32 字节内部 key；只读扫描 `Weixin.exe` 私有内存里的 `GetKeyAddrStub` 结构，取指针所指 32 字节候选，与内部 key 异或后用 page-1 HMAC 校验 | 4.1.x（旧结构） | 无（纯 ctypes/psutil） | 无，不写目标进程、不重启 |
+| `hook`（启动期短时） | 重启微信 → 找主窗口/主进程 → `wx_key.initialize_hook(pid)` → 自动点登录窗「进入微信」→ 轮询捕获 32 字节密钥 → page-1 HMAC 校验 → 保存 → `cleanup_hook()` 卸载 | 4.1.10.31+ / 4.2.x（本机 4.2.1.53 实测通过，约 4 秒捕获） | 可选第三方模块 `wx_key`（H3CoF6/py_wx_key） + psutil | **会重启微信**并在启动时短暂挂 hook，随后卸载；可能需要重新登录（无密码时点「进入微信」即可） |
+| `key set --hex` | 手动粘贴 64 位 hex | 任意 | 无 | 无 |
+
+说明：
+
+- `hook` 依赖的 `wx_key` 是第三方预编译模块（不随本仓库分发，上游未附 LICENSE）：从 https://github.com/H3CoF6/py_wx_key 获取对应 Python 版本的 wheel 后 `pip install <wheel>` 即可；未安装时 `key grab` 会给出提示并退回 `scan`/手动方式。
+- `hook` 常用参数：`--no-restart`（不重启微信，等你自己触发数据库打开）、`--no-click`（不自动点「进入微信」）、`--wait 45`（等待秒数）、`--exe <Weixin.exe>`。
+- 两种方式最终都要求通过 `page-1 HMAC` 校验才写入 `watch_data/keys/passphrase.dpapi`（DPAPI 当前用户加密）。缓存后日常 `sync` 不再需要微信登录态，也不需要再次取 key。
+- 微信退出登录、换号或大版本升级后旧密钥可能失效，重新执行 `key grab` 即可。
 
 ## 配置（watch_config.toml）
 
@@ -179,7 +204,7 @@ schtasks /Create /TN "mechat_watch_daily" /SC DAILY /ST 08:30 /TR "\"<repo>\watc
 
 ## 已知限制
 
-- **取密钥不在本包内**：微信 4.1.10.31+ 起明文密钥不再长驻堆，4.2.x 实测只读扫描失效；本机验证过的方式是在微信启动阶段短时 hook 取一次，之后靠 DPAPI 缓存。不同版本需自行适配，本项目不内置 hook 代码。
+- **取密钥的版本依赖**：`scan` 只读扫描只对 4.1.x 的旧密钥结构有效；4.2.x（本机 4.2.1.53）实测只读扫描失效，`hook` 方式已验证可用，但它依赖第三方 `wx_key` 模块（不随仓库分发）。微信升级后 hook 地址特征或结构变化时需要更新 `wx_key` 或改用 `key set --hex`。
 - 微信大版本升级后 SQLCipher 参数或表结构可能变化，需重跑取 key 与适配。
 - 打卡解析基于文本模板（多日汇总、编号/非编号写法）；语音、图片里的配速/心率/步频/触地时间等进阶指标尚未并入报告与能力分。
 - 能力评分来自自报打卡数据，受填写准确度、天气、缺席未打卡等影响；不包含性别/年龄/最大心率等个体校正。
@@ -189,4 +214,4 @@ schtasks /Create /TN "mechat_watch_daily" /SC DAILY /ST 08:30 /TR "\"<repo>\watc
 
 - 微信 4.x 本地库结构与 SQLCipher 4 参数、`Msg_<md5(wxid)>` / `Name2Id` / zstd 压缩等实测结论参考了 [mechat](https://github.com/Lzffancy/mechat) 项目。
 - WAL 合并的校验思路参考了社区项目 `WeChatDataAnalysis` 的 `sqlite_wal.py`（SQLite 官方 WAL 格式 + SQLCipher 页 HMAC）。
-- 密钥提取可借助社区工具（chatlog-keeper / WeChatDataAnalysis / wx_key 等），本仓库不包含、不打包这些工具。
+- 只读指针扫描（scan）参考了 WeChatDataAnalysis 的 key_v4 思路并去除 YARA/pefile 依赖；启动期 hook（hook）可选依赖社区的 wx_key 模块（H3CoF6/py_wx_key），本仓库不打包该二进制。

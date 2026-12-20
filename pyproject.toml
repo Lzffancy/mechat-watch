@@ -4,13 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mechat-watch"
-version = "0.2.0"
+version = "0.3.0"
 description = "WeChat 4.x local chat incremental archive + running check-in parsing + athlete ability profiling"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "pycryptodome>=3.19",
     "zstandard>=0.22",
+    "psutil>=5.9",
 ]
 
 [project.optional-dependencies]

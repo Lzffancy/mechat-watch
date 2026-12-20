@@ -30,6 +30,14 @@ def _print(obj) -> None:
 
 def cmd_key(args) -> int:
     cfg = load_config(args.config)
+    if args.key_cmd == "grab":
+        from .keygrab import grab_key
+        def log(msg: str) -> None:
+            print(msg, file=sys.stderr, flush=True)
+        info = grab_key(cfg, method=args.method, exe=args.exe, restart=not args.no_restart,
+                        click=not args.no_click, wait=args.wait, log=log)
+        _print(info)
+        return 0
     account_dir = find_account_dir(cfg.data_root, cfg.account)
     db = probe_db(account_dir)
     if args.key_cmd == "set":
@@ -125,9 +133,15 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--config", default=None, help="配置文件路径（默认 env MECHAT_WATCH_CONFIG 或 ./watch_config.toml）")
     sub = ap.add_subparsers(dest="command", required=True)
 
-    k = sub.add_parser("key", help="密钥缓存")
-    k.add_argument("key_cmd", choices=["set", "status"])
-    k.add_argument("--hex", help="64 位 hex 密钥（不传则读环境变量 MECHAT_DB_KEY 或 stdin）")
+    k = sub.add_parser("key", help="密钥：set 手动写入 / status 检查 / grab 自动获取")
+    k.add_argument("key_cmd", choices=["set", "status", "grab"])
+    k.add_argument("--hex", help="set：64 位 hex 密钥（不传则读环境变量 MECHAT_DB_KEY 或 stdin）")
+    k.add_argument("--method", choices=["auto", "scan", "hook"], default="auto",
+                   help="grab：auto=先只读扫描再 hook（默认）；scan=仅只读指针扫描(4.1.x)；hook=启动期短时 hook(4.1.10.31+/4.2.x)")
+    k.add_argument("--no-restart", action="store_true", help="grab --method hook：不重启微信（需你手动触发打开数据库）")
+    k.add_argument("--no-click", action="store_true", help="grab --method hook：不自动点登录窗口的「进入微信」")
+    k.add_argument("--wait", type=float, default=45.0, help="grab --method hook：等待捕获秒数（默认 45）")
+    k.add_argument("--exe", help="grab：Weixin.exe 路径（默认自动定位）")
     k.set_defaults(func=cmd_key)
 
     s = sub.add_parser("sync", help="同步一次（默认增量）")

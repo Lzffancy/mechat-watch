@@ -3,6 +3,7 @@
 模块分工：
   config.py         TOML 配置
   keystore.py       密钥缓存（Windows DPAPI）与校验
+  keygrab.py        自动取密钥：scan 只读扫描(4.1.x) / hook 启动期短时 hook(4.2.x，依赖可选 wx_key)
   wal.py            SQLite WAL 合并（加密页合并后再解密）
   snapshot.py       冷拷 db+wal → 合并 WAL → 页级解密
   fetch.py          目标会话解析 + 消息规整（别名前缀剥离、发送者映射）
@@ -12,4 +13,4 @@
   cli.py            命令行入口：python -m mechat_watch <sync|report|key|run|schedule>
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
