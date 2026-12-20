@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wxchat-watch"
+version = "0.2.0"
+description = "WeChat 4.x local chat incremental archive + running check-in parsing + athlete ability profiling"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pycryptodome>=3.19",
+    "zstandard>=0.22",
+]
+
+[project.optional-dependencies]
+dev = []
+
+[project.scripts]
+wxchat-watch = "wxchat_watch.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["wxchat_watch*"]

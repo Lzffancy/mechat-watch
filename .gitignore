@@ -1,0 +1,33 @@
+# ---- 本地隐私数据：绝不入库 ----
+watch_config.toml
+watch_data/
+reports/
+.scratch/
+*.dpapi
+keys/
+*.db
+*.db-wal
+*.db-shm
+*.jsonl
+*.log
+# 示例里的合成产物需要保留
+!examples/**/*.csv
+!examples/**/*.html
+!examples/**/*.png
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+dist/
+build/
+
+# ---- Editor / OS ----
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

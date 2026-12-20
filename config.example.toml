@@ -1,0 +1,27 @@
+# wxchat_watch 配置示例。复制为仓库根目录的 watch_config.toml（已 gitignore），把路径改成自己的。
+# 相对路径一律相对于本配置文件所在目录解析。
+
+data_root = "C:/Users/<you>/xwechat_files"   # xwechat_files 根目录
+account = "wxid_xxxxxxxxxxxxxxxx_xxxx"       # 账号目录名；留空则自动取最近修改的账号
+state_db = "watch_data/state.db"             # 增量状态库（SQLite）
+key_file = "watch_data/keys/passphrase.dpapi"  # DPAPI 加密的密钥缓存
+overlap_hours = 48                           # 增量回看窗口（处理迟到消息）
+# coach_name = "教练昵称"                     # 统计其引用回复作为教练点评；不填则自动取引用回复最多的人
+message_dbs = [                              # 需要解密的库（相对 db_storage/）
+  "contact/contact.db",
+  "message/message_0.db",
+  "message/message_1.db",
+  "message/message_2.db",
+  "message/message_3.db",
+  "message/message_4.db",
+  "message/message_5.db",
+]
+
+# 目标：群或好友（kind = group | person），按 name 关键词或 wxid 指定
+[[targets]]
+id = "sha16-checkin"
+kind = "group"
+name = "示例群名关键词"
+
+# 只盯群里某个人的发言时加 filter_sender（wxid 或昵称关键词）
+# filter_sender = "某人"
