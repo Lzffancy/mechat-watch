@@ -51,13 +51,20 @@ class AbilityTest(unittest.TestCase):
         self.assertAlmostEqual(r["available_weight"], round(1 - WEIGHTS["efficiency"] - WEIGHTS["technique"], 2))
         self.assertIn("有氧效率", r["missing"])
 
-    def test_low_sample_has_no_composite(self):
-        r = score_athlete(runner(n=MIN_FULL - 1))
-        self.assertIsNone(r["composite"])
-        self.assertEqual(r["level"], "参考")
-        r5 = score_athlete(runner(n=4))
-        self.assertIsNone(r5["composite"])
-        self.assertEqual(r5["level"], "样本不足")
+    def test_low_sample_levels_and_thresholds(self):
+        # 有记录就分析：n<8 仍出综合分，只降等级提示
+        r7 = score_athlete(runner(n=MIN_FULL - 1))
+        self.assertIsNotNone(r7["composite"])
+        self.assertEqual(r7["level"], "参考")
+        r4 = score_athlete(runner(n=4))
+        self.assertIsNotNone(r4["composite"])
+        self.assertEqual(r4["level"], "样本少")
+        r8 = score_athlete(runner(n=MIN_FULL))
+        self.assertEqual(r8["level"], "完整")
+        # 可用维度权重 < 0.6 时仍不出综合分
+        r_none = score_athlete(runner(n=2, eff_med=None, eff_n=0, cad_med=None, cad180=None, max_dist=None,
+                                      long=0, hard_pace_med=None, pace_best=None))
+        self.assertIsNone(r_none["composite"])
 
     def test_structure_sweet_spot(self):
         hi = score_athlete(runner(hard_pct=20, long=4))

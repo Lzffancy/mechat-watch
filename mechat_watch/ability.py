@@ -3,7 +3,7 @@
 设计原则
 - 可解释：每一维 = 原始值 → 锚点表线性插值 → 0–100；原始值和依据一并输出。
 - 绝对锚点：分数不随群内其他人变化，换群/换时间可比；锚点表集中在 ANCHORS，方便按教练意见校准。
-- 样本门槛：n >= MIN_FULL(8) 才给综合分；n >= MIN_PARTIAL(5) 给「参考」；不足只出原始统计。
+- 全员评估：n >= 1 且有可用维度即给综合分与雷达图；n >= MIN_FULL(8) 标「完整」，5–7 次「参考」，<5 次「样本少」仅供参考。
 - 缺失即空：没有对应数据的维度为 None，综合分按可用维度权重归一化（可用权重 < 0.6 时不出综合分）。
 - 不评判医疗/生理极限：所有输入来自本人在群里填写的打卡数据。
 """
@@ -165,16 +165,18 @@ def score_athlete(r: dict) -> dict:
                  "raw": f"{freq:.1f} 次/周 · 活跃 {weeks}/{span} 周" if freq is not None else "—",
                  "basis": "出勤频率 50% + 活跃周持续性 50%"})
 
-    # 综合分
+    # 综合分：有记录就分析（n>=1 且有可用维度），样本量只影响等级/可信度提示
     avail = [(a["key"], a["score"]) for a in axes if a["score"] is not None]
     wsum = sum(WEIGHTS[k] for k, _ in avail)
     composite = None
-    level = "样本不足"
-    if n >= MIN_FULL and wsum >= 0.6:
+    if n >= 1 and avail and wsum >= 0.6:
         composite = round(sum(WEIGHTS[k] * sc for k, sc in avail) / wsum, 1)
+    if n >= MIN_FULL:
         level = "完整"
     elif n >= MIN_PARTIAL:
         level = "参考"
+    else:
+        level = "样本少"
     missing = [a["name"] for a in axes if a["score"] is None]
     return {"rubric_version": RUBRIC_VERSION, "axes": axes, "composite": composite, "level": level,
             "available_weight": round(wsum, 2), "missing": missing, "n": n}

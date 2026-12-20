@@ -74,7 +74,7 @@ def profile_of(r: dict, report: dict) -> dict:
         "coach": {"replies": r["coach_n"], "keywords": [{"word": k, "count": v} for k, v in r["coach_kw"]],
                   "samples": r.get("coach_samples", [])},
         "notes": ["能力分为打卡文本数据的锚点评分，非医学/教练结论；图片进阶指标尚未并入。",
-                  f"综合分需要有效打卡 ≥{MIN_FULL} 次；{MIN_PARTIAL}–{MIN_FULL - 1} 次为参考；样本不足时不代表真实水平。"],
+                  f"有记录即出综合分与雷达图；有效打卡 ≥{MIN_FULL} 次为「完整」，{MIN_PARTIAL}–{MIN_FULL - 1} 次为「参考」，<{MIN_PARTIAL} 次为「样本少」——低样本分数仅供参考。"],
     }
 
 
