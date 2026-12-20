@@ -1,6 +1,9 @@
+import os
+import sys
 import unittest
 
-from mechat_watch.keygrab import DLL_KEY_RE, extract_internal_keys_from_dll, is_potential_key
+from mechat_watch.keygrab import (DLL_KEY_RE, KEYHOOK_DIR, extract_internal_keys_from_dll, extract_wheel,
+                                  is_potential_key, wheel_for_current_python)
 
 
 class KeyGrabHelpersTest(unittest.TestCase):
@@ -19,6 +22,26 @@ class KeyGrabHelpersTest(unittest.TestCase):
         self.assertFalse(is_potential_key(b"\x00" * 32))
         self.assertFalse(is_potential_key(b"a" * 32))          # 可打印字符太多
         self.assertFalse(is_potential_key(b"\x01" * 31 + b"\x02"))  # 相异字节太少
+
+
+class BundledWheelTest(unittest.TestCase):
+    def test_wheel_matches_current_python(self):
+        if os.name != "nt":
+            self.skipTest("bundled wx_key wheel is Windows-only")
+        wheel = wheel_for_current_python()
+        if sys.version_info[:2] < (3, 11) or sys.version_info[:2] > (3, 14):
+            self.skipTest("no bundled wheel for this Python version")
+        self.assertIsNotNone(wheel)
+        self.assertTrue(wheel.is_file())
+        self.assertTrue(str(wheel).startswith(str(KEYHOOK_DIR)))
+
+    def test_extract_wheel_contains_module(self):
+        wheel = wheel_for_current_python()
+        if os.name != "nt" or wheel is None:
+            self.skipTest("no bundled wheel")
+        base = extract_wheel(wheel)
+        self.assertTrue((base / "wx_key" / "__init__.py").is_file())
+        self.assertTrue(any(p.suffix.lower() == ".pyd" for p in (base / "wx_key").iterdir()))
 
 
 if __name__ == "__main__":

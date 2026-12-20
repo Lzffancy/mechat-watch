@@ -32,3 +32,6 @@ build/
 .DS_Store
 Thumbs.db
 publish/
+
+# keyhook 运行时解压目录
+tools/keyhook/_extracted/

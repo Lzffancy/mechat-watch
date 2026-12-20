@@ -3,7 +3,7 @@
 两种已实测的方式：
   scan  只读指针扫描（纯 Python/ctypes，无需第三方模块）—— 针对 4.1.x 的 GetKeyAddrStub 结构；
         4.2.x 已移除该结构，扫描会迅速失败并提示改用 hook。
-  hook  启动期短时 hook（需要可选第三方模块 wx_key，见 README）—— 适用于 4.1.10.31+ / 4.2.x：
+  hook  启动期短时 hook（自动加载仓库内置 tools/keyhook/wx_key wheel）—— 适用于 4.1.10.31+ / 4.2.x：
         重启微信（默认）→ 等登录窗口 → 安装 hook → 自动点「进入微信」→ 捕获 32 字节密钥
         → page-1 HMAC 校验 → 保存 DPAPI → 立即卸载 hook。
 
@@ -16,16 +16,23 @@ from __future__ import annotations
 
 import ctypes
 import glob
+import importlib
 import os
 import re
+import shutil
 import struct
 import subprocess
+import sys
 import time
+import zipfile
 from ctypes import wintypes
+from pathlib import Path
 
 from .config import WatchConfig
 from .keystore import probe_db, save_key, verify_key
 from .snapshot import find_account_dir
+
+KEYHOOK_DIR = Path(__file__).resolve().parent.parent / "tools" / "keyhook"
 
 PROCESS_VM_READ = 0x0010
 PROCESS_QUERY_INFORMATION = 0x0400
@@ -367,17 +374,62 @@ def _wait_main_window(timeout: float = 25.0) -> dict | None:
     return None
 
 
+def wheel_for_current_python() -> Path | None:
+    """仓库内置 tools/keyhook/ 下匹配当前 Python 版本的 wx_key wheel。"""
+    tag = f"cp{sys.version_info.major}{sys.version_info.minor}"
+    cands = sorted(KEYHOOK_DIR.glob(f"wx_key-*-{tag}-{tag}-win_amd64.whl"))
+    return cands[-1] if cands else None
+
+
+def extract_wheel(wheel: Path) -> Path:
+    """把 wheel 解压到 tools/keyhook/_extracted/<wheel名>/（可重复使用），返回可加入 sys.path 的目录。"""
+    target = KEYHOOK_DIR / "_extracted" / wheel.stem
+    if (target / "wx_key" / "__init__.py").is_file():
+        return target
+    tmp = target.parent / (wheel.stem + ".tmp")
+    if tmp.exists():
+        shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(wheel) as z:
+        z.extractall(tmp)
+    if target.exists():
+        shutil.rmtree(target, ignore_errors=True)
+    tmp.rename(target)
+    return target
+
+
+def load_wx_key():
+    """加载 wx_key：优先用已安装的；没有则自动解压仓库内置 wheel（tools/keyhook/）后导入。
+
+    这样 clone 仓库后无需手动 pip install 即可使用 `key grab --method hook`。
+    """
+    try:
+        mod = importlib.import_module("wx_key")
+        if mod is not None:
+            return mod
+    except ImportError:
+        pass
+    if sys.modules.get("wx_key", "missing") is None:
+        del sys.modules["wx_key"]
+    if os.name != "nt" or sys.maxsize <= 2 ** 32:
+        raise RuntimeError("hook 方式仅支持 Windows x64")
+    wheel = wheel_for_current_python()
+    if wheel is None:
+        raise RuntimeError(
+            f"没有找到匹配 Python {sys.version_info.major}.{sys.version_info.minor} 的内置 wx_key wheel"
+            f"（{KEYHOOK_DIR}）；可手动安装 https://github.com/H3CoF6/py_wx_key 的对应 wheel，"
+            "或使用 --method scan（4.1.x）/ key set --hex。"
+        )
+    base = extract_wheel(wheel)
+    if str(base) not in sys.path:
+        sys.path.insert(0, str(base))
+    return importlib.import_module("wx_key")
+
+
 def grab_key_hook(cfg: WatchConfig, *, exe: str | None = None, restart: bool = True, click: bool = True,
                   wait: float = 45.0, log=print) -> dict:
-    """启动期短时 hook 捕获密钥。需要可选第三方模块 wx_key（H3CoF6/py_wx_key）。"""
-    try:
-        import wx_key  # type: ignore
-    except ImportError as exc:
-        raise RuntimeError(
-            "hook 方式需要可选模块 wx_key（第三方，不随本仓库分发）：\n"
-            "  从 https://github.com/H3CoF6/py_wx_key 获取对应 Python 版本的 wheel 后 pip install <wheel>；\n"
-            "  或先用 --method scan（4.1.x）/ key set --hex 手动写入。"
-        ) from exc
+    """启动期短时 hook 捕获密钥（内置 wx_key wheel 自动加载）。"""
+    wx_key = load_wx_key()
 
     account_dir = find_account_dir(cfg.data_root, cfg.account)
     head = open(probe_db(account_dir), "rb").read(4096)
