@@ -536,7 +536,14 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .tag{display:inline-block;background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:1px 9px;font-size:11.5px;color:var(--sub);line-height:1.7}
 .tag.hot{background:#f6e3dc;border-color:#e4b9ab;color:#8e2d1e}
 .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.pcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 18px 14px;break-inside:avoid}
+html{scroll-behavior:smooth}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 18px 14px;break-inside:avoid;scroll-margin-top:18px}
+.pcard:target{outline:2px solid var(--accent);outline-offset:3px;box-shadow:0 4px 18px rgba(178,58,42,.12)}
+.athlink{color:inherit;text-decoration:none;border-bottom:1px dashed #c9b8a8}
+.athlink:hover{color:var(--accent);border-bottom-color:var(--accent)}
+.backtop{margin-left:auto;font-size:11px;color:var(--sub);text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:1px 8px;line-height:1.6;white-space:nowrap}
+.backtop:hover{color:var(--accent);border-color:var(--accent)}
+.noradar{background:var(--paper);border:1px dashed var(--line);border-radius:8px;padding:14px 16px;font-size:12.5px;color:var(--sub);line-height:1.8;margin:6px 0 8px;text-align:center}
 .phead{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .phead h3{font-family:"Songti SC","Noto Serif SC",SimSun,serif;font-size:20px;margin:0;font-weight:700}
 .prank{font:700 12px "Helvetica Neue",Arial,sans-serif;color:var(--accent)}
@@ -598,13 +605,14 @@ def render_html(d: dict) -> str:
     for label, r, fmt in d["leaders"]:
         lead_html += f'<div class="lead"><div class="k">{esc(label)}</div><div class="v">{esc(r["name"])}</div><div class="d">{esc(fmt(r))}</div></div>'
 
-    # 排行榜（38 人全量，可点表头排序）
+    # 锚点：排行榜姓名 → 个人档案卡 id
+    anchor_of = {r["name"]: f"ath-{i + 1:02d}" for i, r in enumerate(d["runners"])}
+
+    # 排行榜（全员，可点表头排序；点姓名跳到下方对应档案卡）
     trs = ""
     for r in d["runners"]:
-        def val(k, nd=1, dash="-1"):
-            v = r.get(k)
-            return dash if v is None else (f"{v:.{nd}f}" if isinstance(v, float) else str(v))
         comp = r.get("composite")
+        anchor = anchor_of[r["name"]]
         trs += (
             f'<tr data-n="{r["n"]}" data-comp="{comp if comp is not None else -1}" data-km="{r["km"]}" '
             f'data-wk="{r["wk_avg"] if r["wk_avg"] is not None else -1}" '
@@ -612,7 +620,7 @@ def render_html(d: dict) -> str:
             f'data-hr="{r["hr_med"] or 999}" data-cad="{r["cad_med"] or 0}" data-ge180="{r["cad180"] if r["cad180"] is not None else -1}" '
             f'data-maxd="{r["max_dist"] or -1}" data-hard="{r["hard"]}" data-coach="{r["coach_n"]}">'
             f'<td class="num"><span class="rank">{r["rank"]:02d}</span></td>'
-            f'<td class="nm">{esc(r["name"])}</td>'
+            f'<td class="nm"><a class="athlink" href="#{anchor}" title="跳到 {esc(r["name"])} 的档案卡">{esc(r["name"])}</a></td>'
             f'<td class="num"><b>{comp if comp is not None else "—"}</b></td>'
             f'<td class="num">{r["n"]}</td>'
             f'<td class="num">{r["km"]:g}</td>'
@@ -627,7 +635,8 @@ def render_html(d: dict) -> str:
             f'<td class="num">{r["coach_n"] or "—"}</td></tr>')
     rank_table = (
         '<div class="panel" style="padding:16px 14px 10px">'
-        f'<h3>全群个人榜（{len(d["runners"])} 人）</h3><p class="hint">默认按打卡次数排名；点击表头可按该列重新排序（配速列升序=更快）。'
+        f'<h3>全群个人榜（{len(d["runners"])} 人）</h3><p class="hint">默认按打卡次数排名；点击表头可按该列重新排序（配速列升序=更快）；'
+        '<b>点击姓名可跳到下方对应的档案卡</b>。'
         '「能力分」= 7 维锚点评分加权综合分（有效打卡 ≥8 次才出分，见第 03 节）；「周均」= 总跑量 ÷ 有打卡的自然周数；'
         '「强度课」= 间歇+节奏+比赛+步幅专项；「点评」= 教练引用回复条数。</p>'
         '<div style="overflow-x:auto"><table id="rank-table" class="rank-table"><thead><tr>'
@@ -640,26 +649,37 @@ def render_html(d: dict) -> str:
         '<th class="num" data-key="coach" data-type="num">点评</th></tr></thead><tbody>'
         + trs + '</tbody></table></div></div>')
 
-    # 个人档案：能力综合分前 12（有效打卡 >= 8 次才出综合分）
-    comp_cards = sorted([r for r in d["runners"] if r.get("composite") is not None],
-                        key=lambda r: (-r["composite"], r.get("rank_composite", 999)))[:12]
-    if not comp_cards:
-        comp_cards = d["runners"][:12]
+    # 个人档案卡：全员。有综合分（有效打卡 >= MIN_FULL）的按综合分排前面并带雷达图；其余为样本不足的基础档案卡
+    full_cards = sorted([r for r in d["runners"] if r.get("composite") is not None],
+                        key=lambda r: (r.get("rank_composite", 999), r["name"]))
+    rest_cards = sorted([r for r in d["runners"] if r.get("composite") is None],
+                        key=lambda r: (r["rank"], r["name"]))
+    card_order = full_cards + rest_cards
+    n_full = len(full_cards)
     pcards = ""
-    for r in comp_cards:
+    for r in card_order:
         ab = r["ability"]
+        anchor = anchor_of[r["name"]]
+        has_comp = r.get("composite") is not None
         tags = "".join(f'<span class="tag{" hot" if i == 0 else ""}">{esc(t)}</span>' for i, t in enumerate(r["tags"]))
-        radar = svg_radar(ab["axes"])
-        axis_line = " · ".join(f'{esc(a["name"])} <b>{a["score"]:g}</b>' for a in ab["axes"] if a["score"] is not None)
+        head_label = f'能力 No.{r["rank_composite"]:02d}' if has_comp else f'档案 No.{r["rank"]:02d}'
         mini = svg_bar(d["months"]["labels"], r["month_km"], width=440, height=140, color="#2e5c63", label_every=1,
                        show_values=False, yticks=2, small=True)
         type_line = " · ".join(f"{t} {n}" for t, n in r["types"][:5])
         ck = " · ".join(f"{k}×{v}" for k, v in r["coach_kw"]) or "—"
         sample = f'<br>“{esc(r["coach_samples"][0][:70])}”' if r["coach_samples"] else ""
-        comp_txt = f'{r["composite"]:g}' if r.get("composite") is not None else "—"
-        prank = r.get("rank_composite") or r["rank"]
+        comp_txt = f'{r["composite"]:g}' if has_comp else "—"
+        if has_comp:
+            radar = svg_radar(ab["axes"])
+            axis_line = " · ".join(f'{esc(a["name"])} <b>{a["score"]:g}</b>' for a in ab["axes"] if a["score"] is not None)
+            ability_html = f'<div class="pradar">{radar}</div><div class="axisline">{axis_line}</div>'
+        else:
+            lvl = "参考" if r["n"] >= MIN_PARTIAL else "样本不足"
+            ability_html = (f'<div class="noradar">有效打卡 <b>{r["n"]}</b> 次，等级「{lvl}」——未达综合分门槛（需 ≥{MIN_FULL} 次），'
+                            f'不出雷达图与综合分；以下为基础数据与文本评估。</div>')
         pcards += (
-            f'<div class="pcard"><div class="phead"><span class="prank">能力 No.{prank:02d}</span><h3>{esc(r["name"])}</h3>{tags}</div>'
+            f'<div class="pcard" id="{anchor}"><div class="phead"><span class="prank">{head_label}</span><h3>{esc(r["name"])}</h3>{tags}'
+            f'<a class="backtop" href="#rank-table">↑ 返回榜单</a></div>'
             f'<div class="pstats">'
             f'<div><b>{comp_txt}</b><span>能力综合分</span></div>'
             f'<div><b>{r["n"]}</b><span>打卡次数</span></div>'
@@ -672,8 +692,7 @@ def render_html(d: dict) -> str:
             f'<div><b>{r["hard"]}</b><span>强度课次数</span></div>'
             f'<div><b>{r["coach_n"] or "—"}</b><span>教练点评</span></div>'
             f'</div>'
-            f'<div class="pradar">{radar}</div>'
-            f'<div class="axisline">{axis_line}</div>'
+            f'{ability_html}'
             f'<div class="pchart">{mini}</div>'
             f'<div class="note">月度跑量（km，{d["months"]["labels"][0]}–{d["months"]["labels"][-1]}）；课型：{esc(type_line)}</div>'
             f'<p class="peval">{esc(r["eval"])}</p>'
@@ -715,7 +734,7 @@ def render_html(d: dict) -> str:
 <div class="insight">{esc(ins["group"])}</div>
 
 <section class="sec">
-  <div class="sec-head"><span class="sec-no">01</span><h2>个人排行榜</h2><span class="sec-sub">按人排名，点表头可切换排序</span></div>
+  <div class="sec-head"><span class="sec-no">01</span><h2>个人排行榜</h2><span class="sec-sub">按人排名，点表头可排序，点姓名跳到档案卡</span></div>
   <div class="leaders">{lead_html}</div>
   {rank_table}
   <div class="note" style="margin-top:10px">说明：<b>左侧排名按打卡次数排序</b>（次数相同看跑量）；<b>能力分</b>是另一套 7 维锚点评分，点「能力分」表头可按综合分重排，两者用途不同。
@@ -723,7 +742,7 @@ def render_html(d: dict) -> str:
 </section>
 
 <section class="sec">
-  <div class="sec-head"><span class="sec-no">02</span><h2>能力画像与个人档案</h2><span class="sec-sub">能力综合分前 12 名（有效打卡 ≥{MIN_FULL} 次）；标签按全群分位数与固定阈值生成</span></div>
+  <div class="sec-head"><span class="sec-no">02</span><h2>个人档案与能力卡</h2><span class="sec-sub">共 {len(d["runners"])} 人：{n_full} 人带雷达图与综合分（有效打卡 ≥{MIN_FULL} 次），{len(d["runners"]) - n_full} 人为样本不足的基础档案卡</span></div>
   <div class="pgrid">{pcards}</div>
   <div class="note" style="margin-top:12px">标签规则：高频打卡 ≥15 次；跑量担当 ≥300km；配速偏快/慢跑为主 = 个人配速中位处于全群前/后 25%（≥5 次，配速数字越大越慢）；低心率巡航/高心率输出 = 心率中位处于全群后/前 25%；步频达标 = ≥180 占比 ≥60%，步频偏低 ≤25%；长距离常客 ≥3 次（课型或 ≥20km）；强度课型 = 间歇+节奏+比赛+步幅专项 ≥3 次且占比 ≥20%；教练常点评 = 收到教练引用回复 ≥10 条。标签是相对全群的描述，不代表褒贬。</div>
 </section>
